@@ -258,9 +258,11 @@ var o=D.overview||{},shows=(D.shows||[]).slice(),social=D.social||{by_page:[],po
 var totDeep=(o.deep_listens!=null)?o.deep_listens:shows.reduce(function(a,s){return a+(s.deep_total||0);},0);
 var totReach=(social.total_views!=null)?social.total_views:(o.reach_reels||0);
 var EP_PLANNED=26;
+/* the target of each program is in the status table (Bernard: 12, the rest 26) */
+function planFor(s){var p=(STATUS.programs||[]).filter(function(x){return x.name===s.name;})[0];return (p&&p.target)||EP_PLANNED;}
 var STATUS=D.status||{summary:{},programs:[],assets:[]};
 function pubEps(s){return (s.curves&&s.curves.length)||(s.episodes&&s.episodes.length)||0;}
-var totPub=shows.reduce(function(a,s){return a+pubEps(s);},0),totPlan=shows.length*EP_PLANNED;
+var totPub=shows.reduce(function(a,s){return a+pubEps(s);},0),totPlan=shows.reduce(function(a,s){return a+planFor(s);},0);
 var lead=shows.slice().sort(function(a,b){return (b.deep_total||0)-(a.deep_total||0);});
 var aggD=shows.filter(function(s){return s.discovery;}).reduce(function(a,s){return {impressions:a.impressions+(s.discovery.impressions||0),plays:a.plays+(s.discovery.plays||0)};},{impressions:0,plays:0});
 aggD.conv_pct=aggD.impressions?Math.round(1000*aggD.plays/aggD.impressions)/10:null;
@@ -283,7 +285,7 @@ function leaderboardTable(){
   var mxR=Math.max.apply(null,lead.map(function(s){return (s.yt&&s.yt.avg_pct)||0;}).concat([1]));
   var h='<div class="scroll"><table><thead><tr><th>תוכנית</th><th>פרקים</th><th>סך האזנה</th><th>YouTube</th><th>Spotify</th><th>שימור YT</th></tr></thead><tbody>';
   lead.forEach(function(s){var p=s.platforms||{},ret=(s.yt&&s.yt.avg_pct!=null)?s.yt.avg_pct:null;
-    h+='<tr><td class="nm">'+esc(s.name)+'</td><td class="num eps"><b>'+pubEps(s)+'</b><span class="epd">/'+EP_PLANNED+'</span></td>'+
+    h+='<tr><td class="nm">'+esc(s.name)+'</td><td class="num eps"><b>'+pubEps(s)+'</b><span class="epd">/'+planFor(s)+'</span></td>'+
     '<td class="cell tot"><span class="cellbar" style="background:'+COL.deep+';width:'+pct(s.deep_total,mxD)+'%"></span><span class="cellv num">'+nf(s.deep_total)+'</span></td>'+
     '<td class="num">'+nf(p.youtube)+'</td><td class="num">'+nf(p.spotify)+'</td>'+
     '<td>'+(ret!=null?'<span class="miniretain"><span class="rb"><span style="width:'+pct(ret,mxR)+'%"></span></span><span class="num">'+ret+'%</span></span>':'<span class="num">–</span>')+'</td></tr>';});
@@ -291,12 +293,13 @@ function leaderboardTable(){
 }
 
 /* full rankings — every metric, every show, who leads */
+var MIN_IMPR=100; /* below this a conversion rate is noise: 19 plays of 56 impressions ranked first (30.12) */
 var MX=[
   {k:'deep',name:'סך האזנה (יוטיוב + ספוטיפיי)',tip:'deep',get:function(s){return s.deep_total;},fmt:nf},
   {k:'watch',name:'שעות צפייה',tip:'watch',get:function(s){return s.yt&&s.yt.watch_hours;},fmt:function(v){return v==null?'–':Math.round(v);}},
   {k:'ytret',name:'שימור YT',tip:'ytret',get:function(s){return s.yt&&s.yt.avg_pct;},fmt:function(v){return v==null?'–':v+'%';}},
   {k:'impr',name:'הצגות ספוטיפיי',tip:'impressions',get:function(s){return s.impressions&&s.impressions.total;},fmt:nf},
-  {k:'conv',name:'המרה',tip:'conv',get:function(s){return s.discovery&&s.discovery.conv_pct;},fmt:function(v){return v==null?'–':v+'%';}},
+  {k:'conv',name:'המרה',tip:'conv',get:function(s){return s.discovery&&s.discovery.impressions>=MIN_IMPR?s.discovery.conv_pct:null;},fmt:function(v){return v==null?'–':v+'%';}},
   {k:'reach',name:'חשיפה בסושיאל',tip:'reach',get:function(s){return (s.instagram_views||0)+(s.facebook_views||0);},fmt:nf}
 ];
 function rankMatrix(){
@@ -360,7 +363,7 @@ function buildOverview(){
     '<div class="statcard lead">'+RB('A1')+'<div class="ico">'+svgIco(IC.headphones)+'</div><div class="t">האזנה לפרקים'+tip('deep')+'</div><div class="v deep num">'+nf(totDeep)+'</div><div class="x">צפיות והאזנות לפרקים עצמם · YouTube + Spotify</div></div>'+
     '<div class="statcard r">'+RB('A2')+'<div class="ico">'+svgIco(IC.eye)+'</div><div class="t">חשיפה בסושיאל'+tip('reach')+'</div><div class="v reach num">'+kf(totReach)+'</div><div class="x">צפיות רילס · מדד נפרד, רחב</div></div>'+
     '<div class="statcard">'+RB('A1b')+'<div class="ico" style="color:var(--deep)">'+svgIco(IC.headphones)+'</div><div class="t">עומק האזנה · ספוטיפיי'+tip('depth')+'</div><div class="v deep num">'+(dAgg&&dAgg.pct!=null?dAgg.pct+'%':'–')+'</div><div class="x">'+(dAgg&&dAgg.pct!=null?'~'+dAgg.mins+' דק׳ מהפרק בפועל'+(dAgg.ytPct!=null?' · ביוטיוב ~'+dAgg.ytPct+'%':''):'אין מספיק נתונים')+'</div></div>'+
-    '<div class="statcard">'+RB('A3')+'<div class="ico">'+svgIco(IC.filter)+'</div><div class="t">פרקים שפורסמו'+tip('episodes')+'</div><div class="v num"><span class="epstat"><span>'+nf(totPub)+'</span><span class="ep">/ '+nf(totPlan)+'</span></span></div><div class="x">כל תוכנית מתוכננת ל-'+EP_PLANNED+' פרקים</div></div>'+
+    '<div class="statcard">'+RB('A3')+'<div class="ico">'+svgIco(IC.filter)+'</div><div class="t">פרקים שפורסמו'+tip('episodes')+'</div><div class="v num"><span class="epstat"><span>'+nf(totPub)+'</span><span class="ep">/ '+nf(totPlan)+'</span></span></div><div class="x">26 פרקים לתוכנית, 12 לברנרד</div></div>'+
   '</div>'+
   growthBlock('ov','agg')+
   '<div class="block deep">'+RB('A4')+'<div class="bh"><span class="btag d">האזנה</span><h3>טבלת מובילים · האזנה לפרקים</h3></div><div class="sub">צפיות והאזנות לפרקים של כל תוכנית. מסודר לפי סך ההאזנה.</div>'+leaderboardTable()+'</div>'+
@@ -386,7 +389,7 @@ function buildShow(s,idx){
   var topv=s.yt_top;
   var out='<div class="statgrid">'+
     '<div class="statcard lead">'+RB('S'+idx+'a')+'<div class="ico">'+svgIco(IC.headphones)+'</div><div class="t">סך האזנה'+tip('deep')+'</div><div class="v deep num">'+nf(s.deep_total)+'</div><div class="x">יוטיוב + ספוטיפיי יחד</div></div>'+
-    '<div class="statcard">'+RB('S'+idx+'c')+'<div class="ico">'+svgIco(IC.filter)+'</div><div class="t">פרקים שפורסמו'+tip('episodes')+'</div><div class="v num"><span class="epstat"><span>'+pubEps(s)+'</span><span class="ep">/ '+EP_PLANNED+'</span></span></div><div class="x">מתוכננים '+EP_PLANNED+'</div></div>'+
+    '<div class="statcard">'+RB('S'+idx+'c')+'<div class="ico">'+svgIco(IC.filter)+'</div><div class="t">פרקים שפורסמו'+tip('episodes')+'</div><div class="v num"><span class="epstat"><span>'+pubEps(s)+'</span><span class="ep">/ '+planFor(s)+'</span></span></div><div class="x">מתוכננים '+planFor(s)+'</div></div>'+
     '<div class="statcard">'+RB('S'+idx+'d')+'<div class="ico" style="color:var(--yt)">'+svgIco(IC.eye)+'</div><div class="t">שימור · יוטיוב'+tip('ytret')+'</div><div class="v num">'+(yt.avg_pct!=null?yt.avg_pct+'%':'–')+'</div><div class="x">'+(yt.avg_dur?yt.avg_dur+' · ':'')+(yt.watch_hours!=null?Math.round(yt.watch_hours)+' שעות':'')+'</div></div>'+
   '</div>'+
   growthBlock('s'+idx,'show')+
@@ -401,7 +404,7 @@ function buildShow(s,idx){
   depthBlock(s,idx)+
     '<div class="block">'+RB('S'+idx+'h')+'<div class="bh"><h3>ביצועים לפי פרק</h3></div><div class="sub">האזנות ספוטיפיי + צפיות יוטיוב · אורך הפרק · זמן חציוני'+tip('median')+' · שימור יוטיוב'+tip('ytret')+'</div>'+
     '<div class="scroll"><table><thead><tr><th>פרק</th><th>ספוטיפיי</th><th>יוטיוב</th><th>אורך</th><th>חציון SP</th><th>שימור YT</th></tr></thead><tbody>'+
-    ((s.curves||[]).map(function(e,i){return '<tr'+(e.has_data===false?' style="opacity:.6"':'')+'><td>'+((e.title.match(/פרק\s*#?\s*(\d+)/)||[])[1]||(i+1))+'. '+esc(e.title.replace(/^פרק \d+ - /,'').slice(0,18))+(e.has_data===false?' <span style="font-size:10px;color:var(--mut2)">· חדש</span>':'')+'</td><td class="num" style="font-weight:700">'+(e.has_data===false?'–':nf(e.count))+'</td><td class="num" style="color:var(--yt)">'+(e.yt_views!=null?nf(e.yt_views):'–')+'</td><td class="num">'+(e.duration_sec?Math.round(e.duration_sec/60)+'ד׳':'–')+'</td><td class="num">'+(e.median_completion_sec?Math.round(e.median_completion_sec/60)+'ד׳':'–')+'</td><td class="num">'+(e.yt_pct!=null?e.yt_pct+'%':'–')+'</td></tr>';}).join('')||'<tr><td class="sub">אין נתונים</td></tr>')+'</tbody></table></div></div>'+
+    ((s.curves||[]).map(function(e,i){return '<tr'+(e.has_data===false?' style="opacity:.6"':'')+'><td>'+((e.title.match(/(?:פרק|Episode)\s*#?\s*(\d+)/)||[])[1]||(i+1))+'. '+esc(e.title.replace(/^(?:פרק|Episode) #?\d+ - /,'').slice(0,18))+(e.has_data===false?' <span style="font-size:10px;color:var(--mut2)">· חדש</span>':'')+'</td><td class="num" style="font-weight:700">'+(e.has_data===false?'–':nf(e.count))+'</td><td class="num" style="color:var(--yt)">'+(e.yt_views!=null?nf(e.yt_views):'–')+'</td><td class="num">'+(e.duration_sec?Math.round(e.duration_sec/60)+'ד׳':'–')+'</td><td class="num">'+(e.median_completion_sec?Math.round(e.median_completion_sec/60)+'ד׳':'–')+'</td><td class="num">'+(e.yt_pct!=null?e.yt_pct+'%':'–')+'</td></tr>';}).join('')||'<tr><td class="sub">אין נתונים</td></tr>')+'</tbody></table></div></div>'+
   '<div class="two">'+
     '<div class="block reach">'+RB('S'+idx+'j')+'<div class="bh"><span class="btag r">חשיפה</span><h3>רילס שעלו על התוכנית</h3></div><div class="explain" style="margin-top:0;margin-bottom:9px">החשיפה היא של העמוד שבו עלה הפוסט. לחיצה פותחת.</div>'+topPosts(s.social_posts,5)+'</div>'+
     (topv?'<div class="block">'+RB('S'+idx+'k')+'<div class="bh"><span class="btag" style="background:rgba(255,106,90,.14);color:var(--yt)">YouTube</span><h3>הפרק המוביל ביוטיוב</h3></div>'+
@@ -519,7 +522,7 @@ function buildStatus(){
   var prog='<div class="scroll"><table><thead><tr><th>תוכנית</th><th>מנהלת</th><th>צולמו</th><th>יעד</th><th>השקה</th><th>סטטוס</th></tr></thead><tbody>'+
     progs.map(function(p){var col=ST_COL[p.status]||'var(--mut)',mx=p.target||26;
       return '<tr><td class="nm">'+esc(p.name)+'</td><td>'+esc(p.manager)+'</td>'+
-        '<td class="cell"><span class="cellbar" style="background:'+col+';width:'+pct(p.shot,mx)+'%"></span><span class="cellv num">'+p.shot+'</span></td>'+
+        '<td class="cell"><span class="cellbar" style="background:'+col+';width:'+Math.min(100,pct(p.shot,mx))+'%"></span><span class="cellv num">'+p.shot+'</span></td>'+
         '<td class="num">'+p.target+'</td><td class="num">'+esc(p.launch)+'</td><td><span style="color:'+col+';font-weight:700">'+esc(p.status)+'</span></td></tr>';
     }).join('')+'</tbody></table></div>';
   var asset=assets.map(function(a){return '<div class="pg"><div><span class="nm">'+esc(a.channel)+'</span><div class="meta">'+esc(a.metric)+'</div></div><div class="vv num">'+esc(a.value)+'</div></div>';}).join('');
@@ -633,7 +636,7 @@ window.__gmode=function(id,v){window.__GMODE[id]=v;var el=$('gc-'+id);window.__r
 window.__gtoggle=function(id,v){window.__GCUM[id]=!!v;var el=$('gc-'+id);window.__renderGC(id,el?el.getAttribute('data-kind'):'agg');};
 window.__gseries=function(id,v){window.__GSERIES[id]=v;var el=$('gc-'+id);window.__renderGC(id,el?el.getAttribute('data-kind'):'agg');};
 window.__renderGrouped=function(id,mode,cum){
-  var PAL=[COL.deep,COL.reach,COL.sp,COL.ig,COL.yt];
+  var PAL=[COL.deep,COL.reach,COL.sp,COL.ig,COL.yt,COL.ap,COL.fb];
   var ser=shows.map(function(s,i){var vals;
     if(mode==='ep'){vals=scaleToTotal(((s.curves)||[]).map(function(e){return (e.count||0)+(e.yt_views||0);}),s.deep_total||0);}
     else{var dl=((s.trend)||[]).map(function(x){return x&&x.v!=null?x.v:x;}).filter(function(x){return typeof x==='number';});var raw=[];for(var j=0;j<dl.length;j+=7)raw.push(dl.slice(j,j+7).reduce(function(a,b){return a+b;},0));if(dl.length%7!==0&&raw.length>1){raw[raw.length-2]+=raw[raw.length-1];raw.pop();}vals=scaleToTotal(raw,s.deep_total||0);}
@@ -689,7 +692,7 @@ window.__renderGC=function(id,kind){
       note='פרק '+(cum?'מצטבר — ':'')+'סכום אותו מספר-פרק בכל התוכניות.';
     }
   }else if(mode==='show'){
-    var PAL=[COL.deep,COL.reach,COL.sp,COL.ig,COL.yt];
+    var PAL=[COL.deep,COL.reach,COL.sp,COL.ig,COL.yt,COL.ap,COL.fb];
     items=shows.slice().sort(function(a,b){return (b.deep_total||0)-(a.deep_total||0);}).map(function(s,i){return {l:s.name.split(' ')[0],v:s.deep_total||0,c:PAL[i%PAL.length]};});
     note='השוואה בין התוכניות — כל תוכנית בצבע. סך האזנות לכל תוכנית, כמו בטאב שלה.';
   }else{
